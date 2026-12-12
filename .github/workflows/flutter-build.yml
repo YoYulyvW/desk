@@ -232,6 +232,7 @@ jobs:
           RD_KEY_VAR: ${{ vars.RD_KEY }}
           RD_PASS_SECRET: ${{ secrets.RD_PASS }}
           RD_PASS_VAR: ${{ vars.RD_PASS }}
+          RD_REQUIRE_PASS: "1"
         run: |
           set -euo pipefail
           HOST="${RD_HOST_VAR:-$(sed -n 's/^RD_HOST=//p' custom/rd.env | head -1)}"
@@ -239,6 +240,10 @@ jobs:
           RD_KEY="${RD_KEY_SECRET:-${RD_KEY_VAR}}"
           RD_PASS="${RD_PASS_SECRET:-${RD_PASS_VAR}}"
           [ -z "${RD_PASS}" ] || echo "::add-mask::${RD_PASS}"
+          if [ "${RD_REQUIRE_PASS}" = "1" ] && [ -z "${RD_PASS}" ]; then
+            echo "::error::RD_PASS 未配置（Secrets 或 Variables 里都没有）"
+            exit 1
+          fi
           if [ -z "${RD_KEY}" ]; then
             echo "未设置 RD_KEY，回退到自建服务器公钥端点"
             RD_KEY="$(curl -fsSk --max-time 20 --retry 3 https://150.40.176.64:8080/rd.key)"
