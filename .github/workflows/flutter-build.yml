@@ -998,21 +998,25 @@ jobs:
           # for easy debugging
           flutter build ipa --release --no-codesign
 
-      # - name: Upload Artifacts
-      #   # if: env.ANDROID_SIGNING_KEY != null && env.UPLOAD_ARTIFACT == 'true'
-      #   uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-      #   with:
-      #     name: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.apk
-      #     path: flutter/build/ios/ipa/*.ipa
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP=$(find flutter/build/ios/archive -maxdepth 5 -name "Runner.app" | head -1)
+          [ -n "$APP" ] || { echo "::error::没找到 Runner.app"; ls -R flutter/build/ios | head -40; exit 1; }
+          echo "app: $APP"
+          rm -rf /tmp/Payload && mkdir -p /tmp/Payload
+          cp -R "$APP" /tmp/Payload/
+          mkdir -p flutter/build/ios/ipa
+          (cd /tmp && zip -qry "$OLDPWD/flutter/build/ios/ipa/rustdesk-unsigned.ipa" Payload)
+          ls -la flutter/build/ios/ipa/
 
-      # - name: Publish ipa package
-      #   # if: env.ANDROID_SIGNING_KEY != null && env.UPLOAD_ARTIFACT == 'true'
-      #   uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
-      #   with:
-      #     prerelease: true
-      #     tag_name: ${{ env.TAG_NAME }}
-      #     files: |
-      #       flutter/build/ios/ipa/*.ipa
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: rustdesk-unsigned-ios-ipa
+          path: flutter/build/ios/ipa/*.ipa
+          if-no-files-found: error
 
 
   build-for-macOS:
