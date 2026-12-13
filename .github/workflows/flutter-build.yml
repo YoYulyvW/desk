@@ -244,10 +244,7 @@ jobs:
             echo "::error::RD_PASS 未配置（Secrets 或 Variables 里都没有）"
             exit 1
           fi
-          if [ -z "${RD_KEY}" ]; then
-            echo "未设置 RD_KEY，回退到自建服务器公钥端点"
-            RD_KEY="$(curl -fsSk --max-time 20 --retry 3 https://150.40.176.64:8080/rd.key)"
-          fi
+          [ -n "${RD_KEY}" ] || { echo "::error::RD_KEY 未配置"; exit 1; }
           [ "${#RD_KEY}" -eq 44 ] || { echo "::error::RD_KEY 长度异常（${#RD_KEY}）"; exit 1; }
           echo "::add-mask::${RD_KEY}"
           bash custom/patch.sh "${HOST}" "${RD_KEY}" "${RD_PASS}"
@@ -499,18 +496,6 @@ jobs:
           name: rustdesk-unsigned-windows-${{ matrix.job.arch }}
           path: rustdesk
 
-      - name: Package client zip
-        if: env.UPLOAD_ARTIFACT == 'true' && matrix.job.arch == 'x86_64'
-        shell: powershell
-        run: Compress-Archive -Path .\rustdesk\* -DestinationPath rustdesk-client-win-x64.zip -Force
-
-      - name: Publish client release
-        if: env.UPLOAD_ARTIFACT == 'true' && matrix.job.arch == 'x86_64'
-        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
-        with:
-          tag_name: client-win-x64
-          prerelease: true
-          files: rustdesk-client-win-x64.zip
 
       - name: Sign rustdesk files
         if: env.UPLOAD_ARTIFACT == 'true' && env.SIGN_BASE_URL != '-2'
@@ -957,10 +942,7 @@ jobs:
             echo "::error::RD_PASS 未配置（Secrets 或 Variables 里都没有）"
             exit 1
           fi
-          if [ -z "${RD_KEY}" ]; then
-            echo "未设置 RD_KEY，回退到自建服务器公钥端点"
-            RD_KEY="$(curl -fsSk --max-time 20 --retry 3 https://150.40.176.64:8080/rd.key)"
-          fi
+          [ -n "${RD_KEY}" ] || { echo "::error::RD_KEY 未配置"; exit 1; }
           [ "${#RD_KEY}" -eq 44 ] || { echo "::error::RD_KEY 长度异常（${#RD_KEY}）"; exit 1; }
           echo "::add-mask::${RD_KEY}"
           bash custom/patch.sh "${HOST}" "${RD_KEY}" "${RD_PASS}"
@@ -1058,12 +1040,6 @@ jobs:
           path: flutter/build/ios/ipa/*.ipa
           if-no-files-found: error
 
-      - name: Publish iOS release
-        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
-        with:
-          tag_name: client-ios
-          prerelease: true
-          files: flutter/build/ios/ipa/*.ipa
 
 
   build-for-macOS:
