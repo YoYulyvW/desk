@@ -697,6 +697,38 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+      - name: Inject custom server config
+        shell: bash
+        env:
+          RD_HOST_VAR: ${{ vars.RD_HOST }}
+          RD_KEY_SECRET: ${{ secrets.RD_KEY }}
+          RD_KEY_VAR: ${{ vars.RD_KEY }}
+          RD_PASS_SECRET: ${{ secrets.RD_PASS }}
+          RD_PASS_VAR: ${{ vars.RD_PASS }}
+          RD_REQUIRE_PASS: "1"
+        run: |
+          set -euo pipefail
+          HOST="${RD_HOST_VAR:-$(sed -n 's/^RD_HOST=//p' custom/rd.env | head -1)}"
+          [ -n "${HOST}" ] || { echo "::error::RD_HOST 未配置"; exit 1; }
+          RD_KEY="${RD_KEY_SECRET:-${RD_KEY_VAR}}"
+          RD_PASS="${RD_PASS_SECRET:-${RD_PASS_VAR}}"
+          [ -z "${RD_PASS}" ] || echo "::add-mask::${RD_PASS}"
+          if [ "${RD_REQUIRE_PASS}" = "1" ] && [ -z "${RD_PASS}" ]; then
+            echo "::error::RD_PASS 未配置（Secrets 或 Variables 里都没有）"
+            exit 1
+          fi
+          [ -n "${RD_KEY}" ] || { echo "::error::RD_KEY 未配置"; exit 1; }
+          [ "${#RD_KEY}" -eq 44 ] || { echo "::error::RD_KEY 长度异常（${#RD_KEY}）"; exit 1; }
+          echo "::add-mask::${RD_KEY}"
+          bash custom/patch.sh "${HOST}" "${RD_KEY}" "${RD_PASS}"
+      - name: Ensure unzip is available
+        shell: powershell
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            choco install unzip -y --no-progress
+            Add-Content -Path $env:GITHUB_PATH -Value "C:\ProgramData\chocolatey\bin"
+          }
+
 
       - name: Install LLVM and Clang
         uses: rustdesk-org/install-llvm-action-32bit@6aa7d9ad3df84dff01cd4596dd0fc880a7f47fce # no release tag; commit 2026-05-26
